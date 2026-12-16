@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kohärenzatmung</title>
+<meta name="theme-color" content="#0c1d29">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Atmen">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c1d29;--bg2:#132b3b;--ink:#eef5f9;--mute:#9bb3c2;--in:#9fd8ff;--ex:#ffa07f;--line:#24435a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;min-height:100vh;-webkit-user-select:none;user-select:none}
+main{max-width:560px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+h1{font-weight:300;font-size:clamp(32px,8vw,44px);line-height:1.05;margin:4px 0 2px}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--in);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Kohärenzatmung</h1>
+<p id="rate" style="margin:0;color:var(--mute)">6 Atemzüge pro Minute</p>
+
+<style>
+#stage{position:relative;aspect-ratio:1;width:min(100%,420px);margin:18px auto 8px;display:grid;place-items:center}
+#ring{position:absolute;inset:4%;border-radius:50%;border:1px dashed var(--line)}
+#orb{position:absolute;inset:4%;border-radius:50%;background:radial-gradient(circle at 40% 35%,color-mix(in srgb,var(--c) 85%,#fff),var(--c) 60%,color-mix(in srgb,var(--c) 60%,var(--bg)));--c:var(--in);transform:scale(.45);opacity:.9;box-shadow:0 0 80px -10px var(--c)}
+#lbl{position:relative;text-align:center;color:#0c1d29}
+#phase{font-size:clamp(22px,6vw,30px);font-weight:600;line-height:1.1}
+#count{font-size:clamp(40px,12vw,64px);font-weight:300;line-height:1}
+#lbl.idle{color:var(--ink)}
+#info{display:flex;justify-content:center;gap:24px;color:var(--mute);font-variant-numeric:tabular-nums}
+#info b{color:var(--ink);font-weight:600}
+#go{display:block;width:100%;max-width:320px;margin:18px auto 6px;min-height:56px;border:0;border-radius:28px;background:var(--in);color:#0c1d29;font-size:19px;font-weight:600;cursor:pointer}
+#go.on{background:var(--bg2);color:var(--ink);border:1px solid var(--line)}
+.hint{font-size:13px;color:var(--mute);text-align:center;margin:4px 0 0}
+</style>
+<div id="stage" aria-live="polite">
+  <div id="ring"></div>
+  <div id="orb"></div>
+  <div id="lbl" class="idle"><div id="phase">Bereit</div><div id="count"></div></div>
+</div>
+<div id="info"><span>Zeit <b id="el">0:00</b></span><span>Atemzüge <b id="br">0</b></span></div>
+<button id="go">Start</button>
+<p class="hint"><button id="test" style="min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:var(--bg2);cursor:pointer">Gong testen</button></p>
+<p class="hint" id="st">Kein Ton? Medienlautstärke hochdrehen.</p>
+
+<style>
+section{margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.6em;align-items:center;gap:12px;margin:10px 0}
+.row output{text-align:end;font-variant-numeric:tabular-nums;font-weight:600}
+input[type=range]{width:100%;height:44px;accent-color:var(--in);background:none}
+#exh{accent-color:var(--ex)}
+h2{font-size:17px;font-weight:600;margin:18px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--bg2);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<section>
+  <div class="row"><label for="inh">Einatmen</label><input id="inh" type="range" min="2" max="10" step="0.5"><output id="inhV"></output></div>
+  <div class="row"><label for="exh">Ausatmen</label><input id="exh" type="range" min="2" max="12" step="0.5"><output id="exhV"></output></div>
+  <h2>Vorlagen</h2>
+  <div class="chips" id="pre"></div>
+  <h2>Dauer</h2>
+  <div class="chips" id="dur"></div>
+  <div class="row" style="margin-top:18px"><label for="vol">Lautstärke</label><input id="vol" type="range" min="0" max="1" step="0.05"><output id="volV"></output></div>
+  <p class="hint" style="text-align:start">Änderungen gelten ab dem nächsten Atemzug. Der hellere Gong heißt einatmen, der tiefere ausatmen.</p>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='kohaerenz-v1';
+const s={inh:5,exh:5,min:10,vol:.7};
+try{Object.assign(s,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
+const de=n=>String(n).replace('.',',');
+const PRE=[[5,5],[5.5,5.5],[4,6],[4,8],[6,6]];
+const DUR=[5,10,15,20,0];
+const F_IN=330,F_EX=220;
+
+function render(){
+  $('inh').value=s.inh;$('exh').value=s.exh;$('vol').value=s.vol;
+  $('inhV').textContent=de(s.inh)+' s';$('exhV').textContent=de(s.exh)+' s';
+  $('volV').textContent=Math.round(s.vol*100)+' %';
+  $('rate').textContent=de((60/(s.inh+s.exh)).toFixed(1).replace(/\.0$/,''))+' Atemzüge pro Minute';
+  $('pre').innerHTML=PRE.map(([a,b],i)=>'<button data-i="'+i+'" aria-pressed="'+(a==s.inh&&b==s.exh)+'">'+de(a)+' / '+de(b)+'</button>').join('');
+  $('dur').innerHTML=DUR.map(m=>'<button data-m="'+m+'" aria-pressed="'+(m==s.min)+'">'+(m?m+' min':'Endlos')+'</button>').join('');
+}
+render();
+
+let ctx,master,timer,raf,running=false,q=[],nextT,nextType,endT,t0,lock;
+
+function gong(t,f){
+  const g=ctx.createGain();g.connect(master);
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(.45,t+.03);
+  g.gain.exponentialRampToValueAtTime(.0001,t+5);
+  [[1,1],[1.004,.5],[2.01,.3],[2.76,.18],[5.4,.05]].forEach(([r,a])=>{
+    const o=ctx.createOscillator(),og=ctx.createGain();
+    o.frequency.value=f*r;og.gain.value=a;
+    o.connect(og);og.connect(g);o.start(t);o.stop(t+5.1);
+  });
+}
+
+function tick(){
+  while(nextT<ctx.currentTime+1.5){
+    if(nextType==='in'&&nextT>=endT-.01){gong(nextT,F_IN);q.push({t:nextT,type:'end',d:0});clearInterval(timer);return}
+    const d=nextType==='in'?s.inh:s.exh;
+    gong(nextT,nextType==='in'?F_IN:F_EX);
+    q.push({t:nextT,type:nextType,d});
+    nextT+=d;nextType=nextType==='in'?'ex':'in';
+  }
+}
+
+const fmt=x=>{x=Math.max(0,Math.floor(x));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')};
+
+function loop(){
+  const now=ctx.currentTime;let e=null,n=0;
+  for(const x of q){if(x.t<=now){e=x;if(x.type==='in')n++}}
+  if(e&&e.type==='end'){stop(true);return}
+  if(e){
+    const p=Math.min(1,(now-e.t)/e.d),k=(1-Math.cos(Math.PI*p))/2,inh=e.type==='in';
+    $('orb').style.transform='scale('+(inh?.45+.55*k:1-.55*k)+')';
+    $('orb').style.setProperty('--c',inh?'var(--in)':'var(--ex)');
+    $('phase').textContent=inh?'Einatmen':'Ausatmen';
+    $('count').textContent=Math.min(Math.ceil(e.d),Math.floor(now-e.t)+1);
+    $('lbl').className='';
+  }
+  $('el').textContent=fmt(now-t0)+(endT<Infinity?' / '+fmt(endT-t0):'');
+  $('br').textContent=n;
+  raf=requestAnimationFrame(loop);
+}
+
+function silentWav(){
+  const n=8000,b=new ArrayBuffer(44+n),v=new DataView(b),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+  for(let i=0;i<n;i++)v.setUint8(44+i,128);
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+let el;
+async function unlock(){
+  try{
+    try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+    if(!el){el=new Audio(silentWav());el.loop=true;el.setAttribute('playsinline','')}
+    el.play().catch(()=>{});
+    ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
+    const b=ctx.createBufferSource();b.buffer=ctx.createBuffer(1,1,22050);b.connect(ctx.destination);b.start(0);
+    const r=ctx.resume();
+    await Promise.race([r,new Promise(res=>setTimeout(res,1500))]);
+  }catch(e){}
+  const ok=ctx&&ctx.state==='running';
+  $('st').textContent=ok?'Audio aktiv.':'Audio wird vom Browser blockiert ('+(ctx?ctx.state:'nicht verfügbar')+').';
+  return ok;
+}
+
+async function start(){
+  if(!await unlock()){$('phase').textContent='Kein Ton';return}
+  master=ctx.createGain();master.gain.value=s.vol;master.connect(ctx.destination);
+  t0=ctx.currentTime+.15;nextT=t0;nextType='in';q=[];
+  endT=s.min?t0+s.min*60:Infinity;
+  running=true;$('go').textContent='Stopp';$('go').classList.add('on');
+  timer=setInterval(tick,100);tick();loop();
+  try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
+}
+
+function stop(done){
+  running=false;clearInterval(timer);cancelAnimationFrame(raf);
+  const m=master;
+  if(!done){m.gain.setTargetAtTime(0,ctx.currentTime,.15);setTimeout(()=>m.disconnect(),800)}
+  else setTimeout(()=>m.disconnect(),6000);
+  $('go').textContent='Start';$('go').classList.remove('on');
+  $('phase').textContent=done?'Fertig':'Bereit';$('count').textContent='';$('lbl').className='idle';
+  $('orb').style.transform='scale(.45)';$('orb').style.setProperty('--c','var(--in)');
+  try{lock&&lock.release()}catch(e){}lock=null;
+  if(el)el.pause();
+}
+
+$('go').onclick=()=>running?stop(false):start();
+$('test').onclick=async()=>{if(running||!await unlock())return;
+  master=ctx.createGain();master.gain.value=s.vol;master.connect(ctx.destination);
+  gong(ctx.currentTime+.05,F_IN);gong(ctx.currentTime+1.5,F_EX);setTimeout(()=>{el&&el.pause()},7000);};
+$('inh').oninput=e=>{s.inh=+e.target.value;save();render()};
+$('exh').oninput=e=>{s.exh=+e.target.value;save();render()};
+$('vol').oninput=e=>{s.vol=+e.target.value;save();render();if(running)master.gain.setTargetAtTime(s.vol,ctx.currentTime,.05)};
+$('pre').onclick=e=>{const b=e.target.closest('button');if(!b)return;[s.inh,s.exh]=PRE[b.dataset.i];save();render()};
+$('dur').onclick=e=>{const b=e.target.closest('button');if(!b)return;s.min=+b.dataset.m;save();render();
+  if(running)endT=s.min?t0+s.min*60:Infinity};
+document.addEventListener('visibilitychange',()=>{if(running&&document.visibilityState==='visible'){try{navigator.wakeLock?.request('screen').then(l=>lock=l)}catch(e){}}});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
