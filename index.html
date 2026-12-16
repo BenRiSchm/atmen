@@ -99,7 +99,9 @@ function render(){
 }
 render();
 
-let ctx,master,timer,raf,running=false,q=[],nextT,nextType,endT,t0,lock;
+let ctx,master,timer,raf,running=false,q=[],nextT,nextType,endT,t0,lock,lastC=-1,lastCW=0,warned=false;
+const now=()=>performance.now()/1000;
+function play(t,f){if(ctx&&master&&ctx.state==='running')gong(ctx.currentTime+Math.max(0,t-now())+.02,f)}
 
 function gong(t,f){
   const g=ctx.createGain();g.connect(master);
@@ -114,10 +116,10 @@ function gong(t,f){
 }
 
 function tick(){
-  while(nextT<ctx.currentTime+1.5){
-    if(nextType==='in'&&nextT>=endT-.01){gong(nextT,F_IN);q.push({t:nextT,type:'end',d:0});clearInterval(timer);return}
+  while(nextT<now()+1.5){
+    if(nextType==='in'&&nextT>=endT-.01){play(nextT,F_IN);q.push({t:nextT,type:'end',d:0});clearInterval(timer);return}
     const d=nextType==='in'?s.inh:s.exh;
-    gong(nextT,nextType==='in'?F_IN:F_EX);
+    play(nextT,nextType==='in'?F_IN:F_EX);
     q.push({t:nextT,type:nextType,d});
     nextT+=d;nextType=nextType==='in'?'ex':'in';
   }
@@ -126,18 +128,21 @@ function tick(){
 const fmt=x=>{x=Math.max(0,Math.floor(x));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')};
 
 function loop(){
-  const now=ctx.currentTime;let e=null,n=0;
-  for(const x of q){if(x.t<=now){e=x;if(x.type==='in')n++}}
+  const w=now();let e=null,n=0;
+  for(const x of q){if(x.t<=w){e=x;if(x.type==='in')n++}}
+  if(ctx){const c=ctx.currentTime;
+    if(c!==lastC){lastC=c;lastCW=w;if(warned){warned=false;$('st').textContent='Audio aktiv.'}}
+    else if(w-lastCW>1.5&&!warned){warned=true;ctx.resume().catch(()=>{});$('st').textContent='Kein Ton? Stummschalter aus und Lautstärke prüfen.'}}
   if(e&&e.type==='end'){stop(true);return}
   if(e){
-    const p=Math.min(1,(now-e.t)/e.d),k=(1-Math.cos(Math.PI*p))/2,inh=e.type==='in';
+    const p=Math.min(1,(w-e.t)/e.d),k=(1-Math.cos(Math.PI*p))/2,inh=e.type==='in';
     $('orb').style.transform='scale('+(inh?.45+.55*k:1-.55*k)+')';
     $('orb').style.setProperty('--c',inh?'var(--in)':'var(--ex)');
     $('phase').textContent=inh?'Einatmen':'Ausatmen';
-    $('count').textContent=Math.min(Math.ceil(e.d),Math.floor(now-e.t)+1);
+    $('count').textContent=Math.min(Math.ceil(e.d),Math.floor(w-e.t)+1);
     $('lbl').className='';
   }
-  $('el').textContent=fmt(now-t0)+(endT<Infinity?' / '+fmt(endT-t0):'');
+  $('el').textContent=fmt(w-t0)+(endT<Infinity?' / '+fmt(endT-t0):'');
   $('br').textContent=n;
   raf=requestAnimationFrame(loop);
 }
@@ -166,9 +171,10 @@ async function unlock(){
 }
 
 async function start(){
-  if(!await unlock()){$('phase').textContent='Kein Ton';return}
-  master=ctx.createGain();master.gain.value=s.vol;master.connect(ctx.destination);
-  t0=ctx.currentTime+.15;nextT=t0;nextType='in';q=[];
+  await unlock();
+  if(ctx){master=ctx.createGain();master.gain.value=s.vol;master.connect(ctx.destination)}
+  lastC=-1;lastCW=now();warned=false;
+  t0=now()+.15;nextT=t0;nextType='in';q=[];
   endT=s.min?t0+s.min*60:Infinity;
   running=true;$('go').textContent='Stopp';$('go').classList.add('on');
   timer=setInterval(tick,100);tick();loop();
@@ -177,9 +183,9 @@ async function start(){
 
 function stop(done){
   running=false;clearInterval(timer);cancelAnimationFrame(raf);
-  const m=master;
-  if(!done){m.gain.setTargetAtTime(0,ctx.currentTime,.15);setTimeout(()=>m.disconnect(),800)}
-  else setTimeout(()=>m.disconnect(),6000);
+  const m=master;master=null;
+  if(m){if(!done){m.gain.setTargetAtTime(0,ctx.currentTime,.15);setTimeout(()=>m.disconnect(),800)}
+  else setTimeout(()=>m.disconnect(),6000)}
   $('go').textContent='Start';$('go').classList.remove('on');
   $('phase').textContent=done?'Fertig':'Bereit';$('count').textContent='';$('lbl').className='idle';
   $('orb').style.transform='scale(.45)';$('orb').style.setProperty('--c','var(--in)');
@@ -193,7 +199,7 @@ $('test').onclick=async()=>{if(running||!await unlock())return;
   gong(ctx.currentTime+.05,F_IN);gong(ctx.currentTime+1.5,F_EX);setTimeout(()=>{el&&el.pause()},7000);};
 $('inh').oninput=e=>{s.inh=+e.target.value;save();render()};
 $('exh').oninput=e=>{s.exh=+e.target.value;save();render()};
-$('vol').oninput=e=>{s.vol=+e.target.value;save();render();if(running)master.gain.setTargetAtTime(s.vol,ctx.currentTime,.05)};
+$('vol').oninput=e=>{s.vol=+e.target.value;save();render();if(running&&master)master.gain.setTargetAtTime(s.vol,ctx.currentTime,.05)};
 $('pre').onclick=e=>{const b=e.target.closest('button');if(!b)return;[s.inh,s.exh]=PRE[b.dataset.i];save();render()};
 $('dur').onclick=e=>{const b=e.target.closest('button');if(!b)return;s.min=+b.dataset.m;save();render();
   if(running)endT=s.min?t0+s.min*60:Infinity};
